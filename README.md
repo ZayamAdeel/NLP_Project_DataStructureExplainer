@@ -12,18 +12,20 @@ topic ─► planner (Gemini, JSON schema) ─► verifier (runs real stack/queu
 ## Setup (Windows, uv)
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" # UV installation, skip if already installed
+
+# In project directory run these:
 uv python pin 3.11
 uv sync
 copy .env.example .env      # then fill GEMINI_API_KEY / GEMINI_MODEL, PIPER_MODEL, PIPER_BIN if needed
-uv run python -m piper.download_voices en_US-lessac-mediu
+uv run python -m piper.download_voices en_US-lessac-mediu # Put `en_US-lessac-medium.onnx` (+ `.json`) in `models/`
 uv run dsa-explainer doctor # checks ffmpeg, manim, piper voice + synthesis, gemini key
 uv run pytest
 uv run dsa-explainer build "how does a queue work" --level beginner --offline
 uv run streamlit run app.py
 ```
 
-Put `en_US-lessac-medium.onnx` (+ `.json`) in `models/`. If you use the standalone `piper.exe`, set
+If you use the standalone `piper.exe`, set
 `PIPER_BIN` to its path (flags are auto-detected; override with `PIPER_FLAVOR=legacy|new`).
 
 ## Profiles
