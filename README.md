@@ -12,6 +12,7 @@ topic ─► planner (Gemini, JSON schema) ─► verifier (runs real stack/queu
 ## Setup (Windows, uv)
 
 ```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 uv python pin 3.11
 uv sync
 copy .env.example .env      # then fill GEMINI_API_KEY / GEMINI_MODEL, PIPER_MODEL, PIPER_BIN if needed
