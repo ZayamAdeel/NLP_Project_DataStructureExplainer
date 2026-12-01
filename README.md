@@ -1,5 +1,10 @@
 # DSA Explainer
 
+NLP Project
+
+M. Zayam Adeel (22i-2436)
+Muhammad Hanzala (22i-2431)
+
 Type a topic ("how does a queue work", "show BFS") and get a narrated, animated video with a short quiz.
 The LLM never draws and never states a data-structure state. It only plans; real code checks and renders.
 
@@ -8,6 +13,53 @@ topic ─► planner (Gemini, JSON schema) ─► verifier (runs real stack/queu
       ─► quiz (answers computed by replaying the structure)
       ─► Piper TTS (local) ─► audio length drives timing ─► Manim clip per scene ─► ffmpeg ─► MP4
 ```
+
+## Models and APIs
+
+| Role | Tool | Where it runs | Notes |
+|---|---|---|---|
+| Lesson planning, narration rewrites, quiz wording polish, revision interpretation | **Gemini API** via `google-genai` (model string from `GEMINI_MODEL` in `.env`) | Cloud (only network call in the project) | Structured output: the response schema is generated from Pydantic models. Optional; `--offline` skips it |
+| Text to speech | **Piper**, voice `en_US-lessac-medium` | Local (CPU) | Required by the brief to be local. Speed changes use Piper's length scale |
+| Animation | **Manim Community Edition** (Cairo renderer, `Text()` only, no LaTeX) | Local | One render per process |
+| Video assembly | **FFmpeg** (mux audio, concat) | Local | |
+| Validation | **Pydantic v2** | Local | Plan, quiz and patch schemas |
+| UI | **Streamlit** | Local | Calls the CLI in a subprocess so the UI never freezes |
+
+No API is used for speech, drawing, verification or quiz answers.
+
+## What runs locally vs. in the cloud
+
+**Cloud (optional):** Gemini only, for planning and rewording text. The learner's topic and level, plus scene text and true facts for rewrites, are sent. Nothing is sent when you use `--offline`.
+
+**Local (everything else):** the reference data structures, the step verifier, quiz generation and answer checking, the offline lesson library, Piper TTS, Manim rendering, FFmpeg, the clip and audio caches, revision patching, and the Streamlit app. With no API key, the built-in lessons (stack, queue, linked list, BST, BFS, DFS, bubble sort) still produce complete verified videos with quizzes.
+
+## Architecture
+
+The LLM never draws and never states a data-structure state. It only proposes *operations*. Real reference implementations execute them, and every later stage reads from that true trace.
+
+```mermaid
+flowchart TD
+    U[Learner: topic + level] --> P[Lesson planner]
+    P -->|"scene plan JSON<br/>ops + narration + claims"| V
+    G[(Gemini API<br/>cloud, optional)] <-->|structured output| P
+    L[Offline lesson library<br/>built from real traces] -.fallback.-> P
+    V{Step verifier}
+    S[Reference structures<br/>stack, queue, list, BST, graph, sort] -->|true state trace| V
+    V -->|errors fed back, retry| P
+    V -->|verified plan| Q[Quiz generator<br/>answers by replaying structures]
+    S --> Q
+    V --> T[Piper TTS, local]
+    Q --> T
+    T -->|audio duration sets timing| R[Manim renderer<br/>one clip per scene]
+    S -->|before/after states + events| R
+    R --> C[(Clip cache<br/>hash per scene)]
+    C --> F[FFmpeg mux + concat]
+    F --> O[Final MP4 + quiz]
+    RV[Revision control<br/>'slow down step 4'] -->|small validated patch| V
+    RV -.only changed hash re-renders.-> C
+```
+
+**Flow in one paragraph.** The planner produces a validated JSON plan (via Gemini or the offline library). The verifier runs the plan on the real data structures and rejects wrong operations, wrong claims, or narration that mentions values not in that step; rejections go back to Gemini as feedback. The quiz generator builds questions whose answers come from replaying the real structure. Piper then speaks each scene, and the measured audio length (rounded to whole frames) sets the animation timing. Manim draws each scene as its own clip from the true before/after states, FFmpeg adds the audio, and clips are concatenated. Because each clip is cached by a hash of its own scene, a revision patches one scene and only that clip re-renders.
 
 ## Setup (Windows, uv)
 
@@ -25,7 +77,7 @@ uv run dsa-explainer build "how does a queue work" --level beginner --offline
 uv run streamlit run app.py
 ```
 
-If you use the standalone `piper.exe`, set
+Put `en_US-lessac-medium.onnx` (+ `.json`) in `models/`. If you use the standalone `piper.exe`, set
 `PIPER_BIN` to its path (flags are auto-detected; override with `PIPER_FLAVOR=legacy|new`).
 
 ## Profiles
